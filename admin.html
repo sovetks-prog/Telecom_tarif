@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Управление — Казахтелеком</title>
+<link rel="stylesheet" href="style.css"></head>
+<body><div class="w"><div id="app"><p class="s">Загрузка…</p></div></div><div id="modal"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="common.js"></script>
+<script>
+var S={tariffs:[],wa:'',site:''},atab='tariffs',dirty=false,orders=[],cat='ftth';
+var ST={new:'Новая',work:'В работе',done:'Подключено',rej:'Отказ'};
+try{orders=JSON.parse(localStorage.getItem('kt_orders')||'[]')}catch(e){}
+function saveO(){try{localStorage.setItem('kt_orders',JSON.stringify(orders))}catch(e){}}
+function draft(){try{localStorage.setItem('kt_draft',JSON.stringify(S))}catch(e){}dirty=true}
+function siteUrl(){return S.site||location.href.replace(/admin\.html.*$/,'')}
+function render(){
+ var h='<header><div class="logo">Управление<small>Казахтелеком</small></div><a class="btn g2" href="index.html" target="_blank">Открыть сайт</a></header>';
+ if(dirty)h+='<div class="warn row b"><span>Изменения тарифов сохранены только в этом браузере. Скачайте tariffs.json и загрузите в GitHub, чтобы их увидели клиенты.</span><button onclick="dl()">⬇ Скачать tariffs.json</button></div>';
+ h+='<div class="tabs">';
+ [['tariffs','Тарифы'],['orders','Заявки ('+orders.length+')'],['set','WhatsApp и QR']].forEach(function(x){h+='<button class="tab'+(atab===x[0]?' on':'')+'" onclick="atab=\''+x[0]+'\';render()">'+x[1]+'</button>'});
+ h+='</div>';
+ if(atab==='tariffs'){h+='<p><button onclick="editT()">+ Добавить тариф</button> <button class="g2" onclick="dl()">⬇ Скачать tariffs.json</button></p>';
+  S.tariffs.forEach(function(t){h+='<div class="li row b"><div><b>'+esc(t.name)+'</b> · '+fmt(t.price)+'<br><small>'+CATS[t.cat]+' · '+esc(t.main)+(t.hot?' · Хит':'')+'</small></div><div class="row"><button class="sm g2" onclick="editT(\''+t.id+'\')">Изменить</button><button class="sm r" onclick="delT(\''+t.id+'\')">Удалить</button></div></div>'})}
+ if(atab==='orders'){h+='<p><button onclick="openOrder(null)">+ Добавить заявку</button></p><p class="s">Заявки приходят в WhatsApp. Внесите их сюда, чтобы вести статусы. Данные хранятся только в этом браузере.</p>';
+  orders.forEach(function(o){h+='<div class="li"><div class="row b"><b>'+esc(o.name)+'</b><span class="st">'+ST[o.status]+'</span></div><div>📞 <a href="tel:'+esc(o.phone)+'">'+esc(o.phone)+'</a></div><div>📡 '+esc(o.tariffName)+' · '+fmt(o.price)+'</div><div>📍 '+esc(o.address)+'</div>'+(o.comment?'<div>💬 '+esc(o.comment)+'</div>':'')+'<small>'+new Date(o.created).toLocaleString('ru-RU')+'</small><div class="row" style="margin-top:8px"><button class="sm" onclick="setSt(\''+o.id+'\',\'work\')">Принять</button><button class="sm wa" style="background:var(--wa)" onclick="setSt(\''+o.id+'\',\'done\')">Подключено</button><button class="sm g2" onclick="setSt(\''+o.id+'\',\'rej\')">Отказ</button><a class="btn sm g2" target="_blank" rel="noopener" href="https://wa.me/'+esc(String(o.phone).replace(/\D/g,''))+'">WhatsApp</a><button class="sm r" onclick="delO(\''+o.id+'\')">Удалить</button></div></div>'})}
+ if(atab==='set'){var w=wa(S,'Здравствуйте! Хочу проконсультироваться по тарифам Казахтелеком.');
+  h+='<div class="li"><label>Номер WhatsApp (с кодом страны, без +)</label><input id="swa" value="'+esc(S.wa)+'" placeholder="77011234567"><label>Адрес сайта (для QR), например https://логин.github.io/репозиторий/</label><input id="ssite" value="'+esc(siteUrl())+'"><button onclick="saveSet()">Сохранить</button></div><div class="li"><b>QR-код сайта</b><p><span id="qr"></span></p><b>Ссылка WhatsApp</b><p><a target="_blank" rel="noopener" href="'+w+'">'+esc(w)+'</a></p></div>'}
+ $('#app').innerHTML=h;
+ if(atab==='set'&&window.QRCode)new QRCode($('#qr'),{text:siteUrl(),width:200,height:200})}
+function saveSet(){S.wa=$('#swa').value.trim();S.site=$('#ssite').value.trim();draft();render()}
+function dl(){var b=new Blob([JSON.stringify(S,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='tariffs.json';a.click()}
+function editT(id){
+ var t=id?tar(S,id):{cat:cat,name:'',price:'',main:'',feats:'',hot:false};
+ var o=Object.keys(CATS).map(function(k){return '<option value="'+k+'"'+(t.cat===k?' selected':'')+'>'+CATS[k]+'</option>'}).join('');
+ modal('<h3>'+(id?'Изменить':'Новый')+' тариф</h3><label>Категория</label><select id="fc">'+o+'</select><label>Название</label><input id="fn" value="'+esc(t.name)+'"><label>Цена, ₸/мес</label><input id="fp" type="number" value="'+esc(t.price)+'"><label>Главная характеристика (скорость / ГБ)</label><input id="fm" value="'+esc(t.main)+'"><label>Условия (по одному в строке)</label><textarea id="ff" rows="4">'+esc(t.feats)+'</textarea><label><input id="fh" type="checkbox" style="width:auto" '+(t.hot?'checked':'')+'> Отметить «Хит»</label><div class="row"><button onclick="saveT(\''+(id||'')+'\')">Сохранить</button><button class="g2" onclick="modal()">Отмена</button></div>')}
+function saveT(id){
+ var n=$('#fn').value.trim(),p=Number($('#fp').value);if(!n||!(p>=0)){$('#fn').style.borderColor='var(--bad)';return}
+ var t={id:id||'t'+Date.now().toString(36),cat:$('#fc').value,name:n,price:p,main:$('#fm').value.trim(),feats:$('#ff').value,hot:$('#fh').checked};
+ if(id)S.tariffs=S.tariffs.map(function(x){return x.id===id?t:x});else S.tariffs.push(t);
+ cat=t.cat;draft();modal();render()}
+function delT(id){modal('<h3>Удалить тариф?</h3><p>'+esc(tar(S,id).name)+'</p><div class="row"><button class="r" onclick="S.tariffs=S.tariffs.filter(function(x){return x.id!==\''+id+'\'});draft();modal();render()">Удалить</button><button class="g2" onclick="modal()">Отмена</button></div>')}
+function openOrder(id){modal(orderForm(S,id,1))}
+function sendOrder(){var o=readOrder(S);if(!o)return;orders.unshift(o);saveO();modal();render()}
+function setSt(id,s){orders.forEach(function(o){if(o.id===id)o.status=s});saveO();render()}
+function delO(id){orders=orders.filter(function(o){return o.id!==id});saveO();render()}
+fetch('tariffs.json?'+Date.now()).then(function(r){return r.json()}).then(function(d){
+ var dr=null;try{dr=JSON.parse(localStorage.getItem('kt_draft'))}catch(e){}
+ if(dr){S=dr;dirty=true}else S=d;render()}).catch(function(){$('#app').innerHTML='<p>Не удалось загрузить tariffs.json. Откройте через GitHub Pages.</p>'});
+</script></body></html>

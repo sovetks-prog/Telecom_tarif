@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Казахтелеком — тарифы: оптика FTTH, беспроводной интернет, мобильная связь</title>
+<link rel="stylesheet" href="style.css"></head>
+<body><div class="w"><div id="app"><p class="s">Загрузка…</p></div></div><div id="modal"></div>
+<script src="common.js"></script>
+<script>
+var S={tariffs:[],wa:''},cat='ftth';
+function render(){
+ var h='<header><div class="logo">Казахтелеком<small>Интернет и связь</small></div></header><h1>Выберите тариф</h1><p class="s">Оставьте заявку — мы свяжемся и согласуем подключение.</p><div class="tabs">';
+ for(var k in CATS)h+='<button class="tab'+(k===cat?' on':'')+'" onclick="cat=\''+k+'\';render()">'+CATS[k]+'</button>';
+ h+='</div><div class="g">';
+ var l=S.tariffs.filter(function(t){return t.cat===cat});
+ h+=(l.length?l.map(card).join(''):'<p class="s">В этой категории пока нет тарифов.</p>')+'</div><footer>Цены и условия уточняйте у менеджера.</footer><a class="btn wa fab" target="_blank" rel="noopener" href="'+wa(S,'Здравствуйте! Хочу проконсультироваться по тарифам Казахтелеком.')+'">💬 Консультация WhatsApp</a>';
+ $('#app').innerHTML=h}
+function openOrder(id){modal(orderForm(S,id,0))}
+function sendOrder(){
+ var o=readOrder(S);if(!o)return;
+ var txt='Заявка на подключение\nТариф: '+o.tariffName+' ('+fmt(o.price)+')\nИмя: '+o.name+'\nТелефон: '+o.phone+'\nАдрес: '+o.address+(o.comment?'\nКомментарий: '+o.comment:'');
+ modal('<h3>Почти готово!</h3><p>Нажмите кнопку, чтобы отправить заявку менеджеру в WhatsApp.</p><a class="btn wa" target="_blank" rel="noopener" href="'+wa(S,txt)+'" onclick="setTimeout(modal,300)">Отправить в WhatsApp</a>')}
+fetch('tariffs.json?'+Date.now()).then(function(r){return r.json()}).then(function(d){S=d;render()}).catch(function(){$('#app').innerHTML='<p>Не удалось загрузить тарифы. Откройте сайт через GitHub Pages или локальный сервер.</p>'});
+</script></body></html>
